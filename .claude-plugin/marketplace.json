@@ -1,0 +1,15 @@
+{
+  "name": "singlestore-claude",
+  "description": "Official SingleStore plugins for Claude Code",
+  "owner": {
+    "name": "SingleStore",
+    "email": "connectors@singlestore.com"
+  },
+  "plugins": [
+    {
+      "name": "singlestore",
+      "source": "./",
+      "description": "Hosted SingleStore MCP, schema exploration, guardrailed SQL, and local Docker helpers."
+    }
+  ]
+}

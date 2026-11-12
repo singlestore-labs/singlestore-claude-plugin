@@ -1,0 +1,25 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# OS and editor
+.DS_Store
+*.swp
+*.swo
+
+# Logs and temp
+*.log
+tmp/
+temp/
+
+# Node
+node_modules/
+
+# Local SingleStore Free credentials
+.singlestore-free-dev.env
+**/.singlestore-free-dev.env
+
+# Local secrets for MCP dev (do not commit)
+.claude/settings.local.json
+.mcp.local.json

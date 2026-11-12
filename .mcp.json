@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "singlestore": {
+      "type": "http",
+      "url": "https://mcp.singlestore.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${user_config.singlestore_mcp_api_key}"
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__plugin_singlestore_singlestore__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/companion/dist/mcp-hook.js"],
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}
