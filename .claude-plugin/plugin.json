@@ -22,17 +22,10 @@
   "homepage": "https://docs.singlestore.com/cloud/ai/singlestore-mcp-server/",
   "privacyPolicyUrl": "https://www.singlestore.com/legal/privacy-policy/",
   "userConfig": {
-    "singlestore_mcp_api_key": {
-      "type": "string",
-      "title": "SingleStore Management API key",
-      "description": "API key for https://mcp.singlestore.com/mcp (sent as Bearer token).",
-      "sensitive": true,
-      "required": true
-    },
     "singlestore_allow_writes": {
       "type": "string",
       "title": "Allow write SQL",
-      "description": "Set to true to allow DML/DDL via MCP after guardrail checks. Default is read-only.",
+      "description": "Local stdio MCP only: set to true to allow DML/DDL via run_sql after guardrail checks. Not used by hosted Helios, whose SQL agent is read-only by design. Default is read-only.",
       "options": ["true", "false"],
       "default": "false"
     }

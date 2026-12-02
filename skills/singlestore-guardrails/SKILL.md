@@ -5,8 +5,10 @@ description: Read-only default and confirmation rules for SingleStore MCP SQL. A
 
 SingleStore write guardrails:
 
-- Treat the cluster as **read-only** until the user sets plugin option **singlestore_allow_writes** to `true` (or confirms writes in chat for destructive operations).
-- Execute SQL through SingleStore MCP: **`run_sql`** on local stdio MCP, or **read-only** requests via **`chat_with_query_tuning_agent`** on hosted Helios—not ad-hoc shell `mysql`, unless the user explicitly requests CLI debugging.
+- On **local stdio MCP**, treat SQL as **read-only** until the user sets plugin option **singlestore_allow_writes** to `true` (or confirms writes in chat for destructive operations). The option applies only to `run_sql`.
+- On **hosted Helios**, SQL goes through **`chat_with_query_tuning_agent`**, which runs read-only SQL server-side. **singlestore_allow_writes** does not apply there.
+- Hosted cluster and Flow tools (`create_cluster`, `suspend_cluster`, `resume_cluster`, `chat_with_flow_agent`) change state regardless of that option. Get explicit user confirmation before calling them.
+- Execute SQL through SingleStore MCP only (**`run_sql`** on stdio, or **`chat_with_query_tuning_agent`** on hosted)—not ad-hoc shell `mysql`, unless the user explicitly requests CLI debugging.
 - **Always require explicit user confirmation** before: `DROP`, `TRUNCATE`, `ALTER ... DROP`, `DELETE` or `UPDATE` without a `WHERE` clause, or any statement that removes data at scale.
-- Never put API keys or passwords in committed files, chat logs in repos, or plugin config; use `/plugin configure singlestore`.
-- If MCP is unavailable, suggest checking the API key and https://mcp.singlestore.com/mcp before falling back to local `uvx singlestore-mcp-server start`.
+- Never put API keys or passwords in committed files, chat logs, or plugin config. Users paste keys only into their own local terminal or secrets manager, never into chat.
+- If MCP is unavailable, suggest re-authenticating the `singlestore` server (`/mcp`, OAuth) and checking https://mcp.singlestore.com/mcp before falling back to local `uvx singlestore-mcp-server start`.
