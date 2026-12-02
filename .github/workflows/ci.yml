@@ -20,4 +20,6 @@ jobs:
         run: git diff --exit-code companion/dist
       - run: npm test
       - run: npm run validate
+      - name: Install Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code
       - run: npm run validate:claude
