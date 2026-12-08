@@ -25,7 +25,7 @@
     "singlestore_allow_writes": {
       "type": "string",
       "title": "Allow write SQL",
-      "description": "Local stdio MCP only: set to true to allow DML/DDL via run_sql after guardrail checks. Not used by hosted Helios, whose SQL agent is read-only by design. Default is read-only.",
+      "description": "Only useful if you run the local MCP server (uvx singlestore-mcp-server start). Set to true to let Claude run write SQL (INSERT, UPDATE, CREATE, and similar) through it. Off by default, so SQL runs read-only. The hosted MCP server is always read-only and ignores this setting.",
       "options": ["true", "false"],
       "default": "false"
     }
