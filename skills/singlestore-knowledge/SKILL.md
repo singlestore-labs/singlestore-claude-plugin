@@ -17,7 +17,6 @@ description: >-
 
 | Layer | Where |
 | --- | --- |
-| Short always-on idioms | Skills `singlestore-sql`, `singlestore-guardrails` |
 | **This skill** | Architecture, table types, keys, indexes, compatibility, tuning |
 | Live schema / SQL | **`singlestore-explore`**, **`singlestore-query`**, MCP |
 | Official product docs | MCP **`search_knowledge_base`** |
@@ -37,17 +36,18 @@ description: >-
 - Slow queries, OOM, queueing, skew, **Repartition** / **Broadcast**
 - Debug/partial profiles, hints, engine variables (e.g. `enable_broadcast_left_join`)
 
-Skip the full reference for pure **`SELECT 1`** / connectivity checks if rules + MCP are enough.
+Skip the full reference for **`SELECT 1`** or other connectivity checks.
 
 ## Gather evidence (when the question is about *your* data)
 
-| Need | Hosted Helios | Local stdio MCP |
-| --- | --- | --- |
-| Schema, keys | **`chat_with_query_tuning_agent`** or explore flow | **`run_sql`**: `SHOW CREATE TABLE`, `information_schema` |
-| Plans | Query tuning agent + query text | **`EXPLAIN`**, **`PROFILE`** (read-only) |
-| Docs only | **`search_knowledge_base`** | Same |
+| Need | How to get it |
+| --- | --- |
+| Schema, keys | On Starter, use `execute_query` for one read-only `SELECT` against `information_schema` or follow `singlestore-explore`. |
+| Plans | Ask for `EXPLAIN` / `PROFILE` output from terminal `mysql`. Use `chat_with_query_tuning_agent` for advice about the plan, not to execute statements. |
+| Docs only | **`search_knowledge_base`** |
 
-**Writes:** Read-only by default; DML/DDL via **`run_sql`** needs **singlestore_allow_writes** = `true` and guardrails for destructive SQL.
+If `execute_query` fails, is unavailable, or doesn't support the cluster or SQL, give the user the
+statement to [run with `mysql` in their terminal](../../TROUBLESHOOTING.md#run-sql-with-mysql-in-a-terminal).
 
 ## How to answer
 

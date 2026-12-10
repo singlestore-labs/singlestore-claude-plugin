@@ -1,45 +1,53 @@
 # Troubleshooting — SingleStore Claude Code plugin
 
-## Plugin or skills not loading
+## Local dev: plugin commands or skills not showing
 
-- Load with `claude --plugin-dir /path/to/singlestore-claude-plugin` or install from a marketplace.
-- After file changes, run **`/reload-plugins`**.
-- Run `npm ci && npm run build && npm run validate && npm run validate:claude` after clone or companion changes.
-- Guardrails require `companion/dist/mcp-hook.js` (from `npm run build`).
+- Start Claude Code with `claude --plugin-dir /absolute/path/to/singlestore-claude-plugin`, or enable the installed plugin under `/plugin`. After edits, run `/reload-plugins`.
+- Run `npm run validate` from the plugin root after cloning or changing commands or skills.
+- Skills live under `skills/` (e.g. `singlestore-knowledge`); they are picked up with the plugin root—no extra manifest entry.
 
-## Configuration dialog never appeared
+## Hosted MCP asks you to sign in, or returns 401 / “unauthorized”
 
-`--plugin-dir` does not show the `userConfig` dialog. With the plugin enabled, run **`/plugin configure singlestore`**.
-
-## Hosted MCP returns 401 or “unauthorized”
-
-- Confirm **singlestore_mcp_api_key** in `/plugin configure singlestore` (Management API key from the SingleStore portal).
-- Rotate the key if expired; avoid pasting keys into project files or git.
+- The `singlestore` server uses OAuth (public client ID in `.mcp.json`). Select the SingleStore server in `/mcp` and follow the browser sign-in prompt.
+- Re-authenticate the `singlestore` server from `/mcp` in Claude Code if sign-in is stuck or the token has expired.
+- Make sure the signed-in SingleStore account has access to the project and clusters you're querying.
 - Ensure the MCP URL is exactly `https://mcp.singlestore.com/mcp`.
+- Do not paste tokens or keys into project files or chat.
 
 ## Hosted MCP unreachable (timeout, DNS, corporate proxy)
 
 - Check network access to `mcp.singlestore.com`.
-- Use **stdio fallback** in user MCP settings:
+- If you're behind a corporate proxy or firewall, allow HTTPS to `mcp.singlestore.com`.
+- Restart the `singlestore` server from `/mcp` in Claude Code, then retry.
+- While MCP is unavailable, [use `mysql` in a terminal](#run-sql-with-mysql-in-a-terminal).
+- See [SingleStore MCP server documentation](https://docs.singlestore.com/cloud/ai/singlestore-mcp-server/).
 
-  ```bash
-  uvx singlestore-mcp-server start
-  ```
+## Run SQL with mysql in a terminal
 
-  See [SingleStore MCP server documentation](https://docs.singlestore.com/cloud/ai/singlestore-mcp-server/).
+Use the `mysql` client if `execute_query` is missing, returns an error, or cannot run your SQL. The tool only accepts one read-only `SELECT` on a Starter database; dedicated clusters and statements such as `SHOW`, `EXPLAIN`, and DDL need a SQL client. The query tuning agent is for advice, not a fallback executor.
 
-## Writes blocked
+For Helios, get the host, **port**, database, and database username from `get_connection_info` or **Clusters → Connect → CLI Client** in the [Cloud Portal](https://portal.singlestore.com). To connect without downloading a CA bundle, substitute those values below. `REQUIRED` encrypts the connection but does not verify the server certificate.
 
-- Default is read-only. Set **singlestore_allow_writes** to `true` in plugin configuration.
-- Destructive SQL still prompts for approval via the **PreToolUse** guardrail hook.
+```bash
+mysql -h HOST -P PORT -u DB_USER -p --ssl-mode=REQUIRED DB_NAME
+```
 
-## Hook / guardrail errors
+Enter your database password at the prompt (not your MCP OAuth credentials), then run the SQL at `mysql>`. If your MySQL 8 client reports an authentication plugin mismatch, add `--default-auth=mysql_native_password` before the database name.
 
-- Run `npm run build` so `companion/dist/mcp-hook.js` exists.
-- Hooks use `onFailure: "block"`; a broken hook blocks SingleStore MCP tool calls until fixed.
-- Matcher is `mcp__plugin_singlestore_singlestore__.*` for the bundled hosted server.
+To also verify the server certificate against SingleStore’s CA, download `singlestore_bundle.pem` from **Connect → CLI Client → TLS/SSL Certificate** and use its actual path:
 
-## Related
+```bash
+mysql --host=HOST --port=PORT --user=DB_USER --password \
+  --default-auth=mysql_native_password --database=DB_NAME \
+  --ssl-mode=VERIFY_CA --ssl-ca=/path/to/singlestore_bundle.pem
+```
 
-- [SingleStore MCP server docs](https://docs.singlestore.com/cloud/ai/singlestore-mcp-server/)
-- [Claude Code plugins](https://code.claude.com/docs/en/plugins/create)
+For local Docker, use the container's host, mapped port, and credentials instead (see below).
+
+## Local Docker (`singlestore-local`)
+
+- Docker must be installed and running.
+- Script: `bash scripts/start-singlestore-free.sh` (`--stop`, `--rm` supported).
+- Credentials are written under `~/.singlestore-free-dev.env` (not committed).
+- The hosted MCP server (`https://mcp.singlestore.com/mcp`) is built around Helios clusters. It cannot reach this local container, so it cannot run SQL against it.
+- Chat-driven SQL against the local container needs the MCP server's database-credential mode, which is not available yet. Until then, query the container from a terminal client (`mysql` or `docker exec`).

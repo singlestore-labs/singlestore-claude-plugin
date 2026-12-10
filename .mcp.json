@@ -3,8 +3,8 @@
     "singlestore": {
       "type": "http",
       "url": "https://mcp.singlestore.com/mcp",
-      "headers": {
-        "Authorization": "Bearer ${user_config.singlestore_mcp_api_key}"
+      "oauth": {
+        "clientId": "b7dbf19e-d140-4334-bae4-e8cd03614485"
       }
     }
   }

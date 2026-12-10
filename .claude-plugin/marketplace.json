@@ -9,7 +9,7 @@
     {
       "name": "singlestore",
       "source": "./",
-      "description": "Hosted SingleStore MCP, schema exploration, guardrailed SQL, and local Docker helpers."
+      "description": "Hosted SingleStore MCP, schema exploration, read-only Starter queries, and local Docker helpers."
     }
   ]
 }

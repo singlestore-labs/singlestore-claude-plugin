@@ -1,94 +1,57 @@
 # SingleStore plugin for Claude Code
 
-Official Claude Code plugin for [SingleStore](https://www.singlestore.com/): hosted MCP, schema exploration, guardrailed SQL, and a local Docker helper.
+Claude Code plugin for [SingleStore](https://www.singlestore.com/): connect to hosted MCP, explore schemas, run SQL queries, and start SingleStore Free locally with Docker.
 
-**Current scope:** setup, explore, query, write guardrails, SingleStore knowledge, SQL, and integrations skills, local SingleStore Free via Docker.
+> **Attention:** The code in this repository is intended for experimental use only and is not fully tested, documented, or supported by SingleStore. Visit the [SingleStore Forums](https://www.singlestore.com/forum/) to ask questions about this repository.
 
 ## Install
 
-### Marketplace or git
-
 ```bash
-claude plugin marketplace add <your-marketplace-url>
+claude plugin marketplace add singlestore-labs/singlestore-claude-plugin
 claude plugin install singlestore@singlestore-claude
 ```
 
-For this repository, load locally while developing (see below).
+In Claude Code, open `/mcp`, select the plugin’s SingleStore server, and follow the OAuth browser sign-in. No Management API key is needed for hosted MCP.
 
-### Configure
+## Commands
 
-1. Run **`/plugin configure singlestore`** (or install via `/plugin` and complete the configuration dialog).
-2. Set:
-   - **singlestore_mcp_api_key** — SingleStore Management API key (required for hosted MCP).
-   - **singlestore_allow_writes** — optional; set to `true` to allow DML/DDL through guardrails (default read-only).
-3. Run **`/mcp`** and confirm server **`singlestore`** connects to `https://mcp.singlestore.com/mcp`.
-
-## Skills and commands
-
-| Skill / command | Description |
+| Command | Description |
 | --- | --- |
-| `/singlestore:setup` | Verify API key, MCP health, capability matrix |
-| `/singlestore:explore` | Schema, shard keys, indexes |
-| `/singlestore:query` | Natural language → read-only SQL |
-| `/singlestore:local` | Start SingleStore Free in Docker |
-| `singlestore-knowledge` | Architecture, keys, tuning ([reference.md](skills/singlestore-knowledge/reference.md)) |
-| `singlestore-guardrails` | Read-only defaults and destructive-SQL confirmations |
-| `singlestore-sql` | DDL and schema idioms |
-| `singlestore-integrations` | Drivers, ORMs, and tools that connect to SingleStore |
+| `singlestore-setup` | Verify OAuth sign-in, MCP health, and capability matrix (`/singlestore:singlestore-setup`) |
+| `singlestore-explore` | Summarize schema, shard keys, indexes (`/singlestore:singlestore-explore`) |
+| `singlestore-query` | Natural language → read-only SQL (`/singlestore:singlestore-query`) |
+| `singlestore-local` | Start SingleStore Free in Docker (`/singlestore:singlestore-local`) |
 
-Commands live under [`commands/`](commands/); skills under [`skills/`](skills/).
+## Skills
 
-## MCP profiles
+| Skill | Description |
+| --- | --- |
+| `singlestore-knowledge` | SingleStore fundamentals + tuning ([`reference.md`](skills/singlestore-knowledge/reference.md)). Use for architecture, keys, table types, compatibility, and performance. |
+| `singlestore-cloud-deploy` | Deploy to SingleStore Helios: cluster creation (MCP `create_cluster`/API/Terraform/SDK), API key, app user + TLS, MySQL/local migration, app config ([`SKILL.md`](skills/singlestore-cloud-deploy/SKILL.md)). |
+| `singlestore-integrations` | Drivers, ORMs, frameworks, and tools that work with SingleStore, with links to their official docs ([`SKILL.md`](skills/singlestore-integrations/SKILL.md)). |
 
-| Transport | Config | Typical SQL path |
-| --- | --- | --- |
-| **Hosted Helios** (plugin default) | [`.mcp.json`](.mcp.json) | Management tools; schema/query via **`chat_with_query_tuning_agent`** when Aura is enabled—not direct **`run_sql`**. |
-| **Local stdio** | `uvx singlestore-mcp-server start` | Direct **`run_sql`** (see fallback below). |
+Entry point: [`skills/singlestore-knowledge/SKILL.md`](skills/singlestore-knowledge/SKILL.md). Claude Code discovers skills under the plugin `skills/` directory.
 
-## Guardrails
+## MCP server
 
-- Read-only SQL by default; writes require **singlestore_allow_writes** = `true`.
-- Destructive statements (`DROP`, `TRUNCATE`, unbounded `DELETE`/`UPDATE`) require user confirmation via **PreToolUse** hook (`ask`).
-- Hook enforcement targets MCP **`run_sql`** (stdio MCP); hosted agent tools have their own read-only constraints on the server.
+The plugin uses the hosted SingleStore MCP server at `https://mcp.singlestore.com/mcp` ([`.mcp.json`](.mcp.json)). Use **`execute_query`** to run one read-only `SELECT` on a Starter database (up to 100 rows). If it fails, is unavailable, or doesn't support your cluster or statement, [run the SQL with `mysql` in your terminal](TROUBLESHOOTING.md#run-sql-with-mysql-in-a-terminal). **`chat_with_query_tuning_agent`** is for tuning advice, not for executing SQL.
 
-## Local MCP fallback
-
-If hosted MCP is unreachable, use local stdio (documented in [TROUBLESHOOTING.md](TROUBLESHOOTING.md)):
-
-```json
-{
-  "mcpServers": {
-    "singlestore": {
-      "command": "uvx",
-      "args": ["singlestore-mcp-server", "start"]
-    }
-  }
-}
-```
-
-Requires Python 3.10+ and [uvx](https://docs.astral.sh/uv/guides/tools/). OAuth is handled by the MCP server.
+The hosted MCP server is built around Helios clusters and needs a SingleStore account. It signs in with OAuth. It cannot reach a local Docker SingleStore instance. For that container, query from a terminal client (see [TROUBLESHOOTING.md](TROUBLESHOOTING.md)).
 
 ## Local development
 
+Load your checkout for one session:
+
 ```bash
-npm ci
-npm run build
-npm test
+claude --plugin-dir /absolute/path/to/singlestore-claude-plugin
+```
+
+After editing plugin files, run `/reload-plugins`. Validate from the repository root with Node.js 18+ and the Claude Code CLI:
+
+```bash
 npm run validate
-npm run validate:claude   # requires Claude Code CLI
+npm run validate:claude
 ```
-
-Load the plugin for one session:
-
-```bash
-claude --plugin-dir /path/to/singlestore-claude-plugin
-```
-
-Or add the absolute path to `CLAUDE_CODE_PLUGIN_DIRS`.
-
-After editing plugin files, run **`/reload-plugins`** in the session.
-
-To configure without installing, run **`/plugin configure singlestore`** with the plugin loaded.
 
 ## Publish
 
@@ -97,6 +60,8 @@ This repo includes [`.claude-plugin/marketplace.json`](.claude-plugin/marketplac
 ```bash
 claude plugin validate .
 ```
+
+For the full release and publishing process (Claude Code marketplace, Anthropic's directory, and the Cursor Marketplace), see [docs/PUBLISHING.md](docs/PUBLISHING.md).
 
 ## License
 
