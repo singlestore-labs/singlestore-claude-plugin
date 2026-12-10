@@ -5,10 +5,5 @@
 # Example: assign all code to a team
 # *       @your-org/your-team
 
-# Example: assign specific folders/files
-# /src/   @username1
-# /scripts/ @username2
-# /README.md @username3
-
 # Code owners
 *       @psharma-1909 @pmishchenko-ua
