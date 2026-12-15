@@ -1,0 +1,14 @@
+# Runs the Security team's public-release readiness checks.
+# Triggered only by pull requests that add or edit the request manifest.
+# It never changes repository visibility; organization owners do that after review.
+# See: "Making a repository public" (Security team runbook).
+on:
+  pull_request:
+    paths: ['.github/public-release-request.yml']
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  readiness:
+    uses: singlestore/securitytesting/.github/workflows/public-readiness.yml@main
+    secrets: inherit

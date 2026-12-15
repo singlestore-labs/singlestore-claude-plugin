@@ -2,6 +2,8 @@
 
 Official Claude Code plugin for [SingleStore](https://www.singlestore.com/): hosted MCP, schema exploration, guardrailed SQL, and a local Docker helper.
 
+> **Attention:** The code in this repository is intended for experimental use only and is not fully tested, documented, or supported by SingleStore. Visit the [SingleStore Forums](https://www.singlestore.com/forum/) to ask questions about this repository.
+
 **Current scope:** setup, explore, query, write guardrails, SingleStore knowledge, SQL, and integrations skills, local SingleStore Free via Docker.
 
 ## Install
