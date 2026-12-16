@@ -1,0 +1,7 @@
+business_justification: >
+  Official SingleStore plugin for Claude Code (hosted MCP, schema exploration,
+  guardrailed SQL, and local Docker helpers). It is a developer integration that
+  should be installable from a public plugin marketplace. It contains no
+  proprietary SingleStore information.
+license: MIT
+primary_contact: psharma-1909
