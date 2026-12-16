@@ -31,21 +31,19 @@ the workspace names.
 
 - Deploy an application to production on SingleStore.
 - Host SingleStore as a managed cloud service / create a Helios cluster.
-- Migrate from local SingleStore (Docker Free, see `/singlestore:local`) or MySQL to Helios.
+- Migrate from local SingleStore (Docker Free, see `/singlestore:singlestore-local`) or MySQL to Helios.
 - Set up SingleStore Helios for the first time.
 
 ## Guardrails (always)
 
-- Creating, resizing, suspending, or deleting clusters, and running DDL/DML, are **write
-  operations**. Show the exact command, tool call, or request body and get **explicit user
-  confirmation** first.
+- Before creating, resizing, suspending, or deleting a cluster, show the exact command,
+  tool call, or request body and get **explicit user confirmation**.
 - For SQL on Starter, use `execute_query` for one read-only `SELECT` at a time (up to 100 rows).
   If it fails, is unavailable, or doesn't support the cluster or statement, give the user the SQL
   to [run with `mysql` in their terminal](../../TROUBLESHOOTING.md#run-sql-with-mysql-in-a-terminal).
   Use `chat_with_query_tuning_agent` only for tuning advice, not SQL execution.
 - **Never** ask the user to paste API keys or passwords into chat. Store the Management API key in
   a shell env var or secrets manager (see Step 2).
-- Always confirm before `DROP`, `TRUNCATE`, `DELETE`/`UPDATE` without `WHERE`, or terminating a cluster.
 - Do not use `0.0.0.0/0` firewall ranges for production; use the app's egress IPs or Private
   Link / Private Service Connect.
 - Generated DDL must state **shard key, sort key (if any), and table type** (see `singlestore-knowledge`).
@@ -103,7 +101,7 @@ export S2_API_KEY='<paste-locally>'   # or load from a secrets manager
 
 **Paste the key locally, never into chat.** Run the export line above yourself in your own
 terminal (or load it from a secrets manager) and replace the placeholder there. Do not store the
-key in Cursor plugin settings or in any file in the repo. The agent should use `$S2_API_KEY` (or
+key in Claude Code settings or in any file in the repo. The agent should use `$S2_API_KEY` (or
 the matching variable) in commands but never ask you to type the key into the conversation.
 
 Recommended hardening: **Configuration -> API Keys -> Security -> Only allow access from
@@ -119,7 +117,7 @@ curl -s https://api.singlestore.com/v2/projects \
 
 For hosted MCP, call **`list_organizations`** to verify the OAuth session, then use
 **`list_projects`** or **`list_clusters`** for the selected organization. These calls do not
-test the Management API key. See `/singlestore:setup`.
+test the Management API key. See `/singlestore:singlestore-setup`.
 
 ## Step 3: Create a cluster
 
@@ -318,7 +316,7 @@ ALTER USER 'app_user'@'%' REQUIRE SSL;   -- reject plaintext connections
 ### From local SingleStore (Docker Free)
 
 1. Export DDL from local with `SHOW CREATE TABLE` / `SHOW DATABASES` (terminal client; chat SQL
-   is not supported against the Docker container - see `/singlestore:local`).
+   is not supported against the Docker container - see `/singlestore:singlestore-local`).
 2. Review each table: explicit **SHARD KEY**, **SORT KEY** for columnstore, correct
    **ROWSTORE/COLUMNSTORE** (`singlestore-knowledge`). A shard key must be a subset of the
    primary key. On a **Shared** cluster, rowstore and reference tables are not available.

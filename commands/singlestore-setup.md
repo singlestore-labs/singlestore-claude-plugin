@@ -1,13 +1,13 @@
 ---
 name: singlestore-setup
-description: Connect to SingleStore via hosted MCP (/singlestore:setup). Verify OAuth sign-in, select an organization, and report capabilities.
+description: Connect to SingleStore via hosted MCP. Verify OAuth sign-in, select an organization, and report capabilities.
 ---
 
-# /singlestore:setup — Connect and verify
+# /singlestore:singlestore-setup — Connect and verify
 
-1. Confirm MCP server **`singlestore`** is enabled and points to `https://mcp.singlestore.com/mcp` as configured in [`mcp.json`](../mcp.json). If it points elsewhere, tell the user the expected URL.
-2. The hosted server uses OAuth, not an API key. If Cursor prompts for sign-in, have the user complete it in the browser.
-3. **Verify the connection and list organizations.** Call **`list_organizations`** (no arguments). A successful response verifies the signed-in MCP session. On a 401 or repeated sign-in prompts, ask the user to re-authenticate `singlestore` in Cursor's MCP settings. If the tool is unavailable or the server is unreachable, use step 9.
+1. In Claude Code's `/mcp`, confirm the plugin's **`singlestore`** server is enabled and points to `https://mcp.singlestore.com/mcp` as configured in [`.mcp.json`](../.mcp.json). If the URL differs or cannot be verified, show the expected URL and stop. Do not sign in or call any MCP tools. Offer only the manual terminal instructions in step 9.
+2. The hosted server uses OAuth, not an API key. If prompted, have the user select the server in `/mcp` and complete sign-in in the browser.
+3. **Verify the connection and list organizations.** Call **`list_organizations`** (no arguments). A successful response verifies the signed-in MCP session. On a 401 or repeated sign-in prompts, ask the user to re-authenticate in `/mcp` before continuing. If the tool is unavailable or the server is unreachable, use step 9.
 4. **Select an organization from that response.** Show each organization's **name** and **`organization_id`**.
    - **None:** stop and say the connection succeeded but no organizations are visible to the signed-in account.
    - **One:** use it, and say which organization you are using.
@@ -18,7 +18,7 @@ description: Connect to SingleStore via hosted MCP (/singlestore:setup). Verify 
    - **`get_cluster`** is optional: one `cluster_id` from the list, plus the same `organization_id`.
 6. **Hosted tool inventory** (use what is present; do not assume every org has every agent app):
 
-   Before relying on a tool below, confirm it is **enabled for the connected MCP server** in Cursor (**Settings → MCP** → `singlestore` → tools). Only call tools that appear there. Pass the chosen **`organization_id`** to every tool that requires it.
+   Check the `singlestore` server's tool status in Claude Code's `/mcp`. Only call available tools. Pass the chosen **`organization_id`** to every tool that requires it.
 
    | Area | Tools |
    | --- | --- |
@@ -29,8 +29,12 @@ description: Connect to SingleStore via hosted MCP (/singlestore:setup). Verify 
    | Agents (need `organization_id` and org apps) | `chat_with_query_tuning_agent`, `chat_with_observability_agent`, `chat_with_flow_agent` |
    | Profiling upload | `get_profile_upload_url` |
 
-7. **SQL smoke test.** Confirm the target cluster. Run this only on a Starter cluster: take its `cluster_id` from `get_onboarding_status` and call **`execute_query`** with that ID, the selected `organization_id`, and `sql: "SELECT 1 AS ok"`. This checks the signed-in MCP session, not a separate app login. For any other cluster (for example, dedicated), do not execute it; tell the user to run `SELECT 1 AS ok;` with terminal `mysql` (step 9). If the Starter `execute_query` call fails or is unavailable, give the user that same statement (step 9).
-8. Print a **capability matrix**, and name the organization you used:
+7. **SQL smoke test.** Call **`get_onboarding_status`** with the selected `organization_id`. Check both `starter_clusters` and `dedicated_clusters`; `list_clusters` alone can miss Starter clusters.
+   - If discovery fails or is incomplete, report that the target could not be verified and skip the test. If both lists are empty, say there is no cluster to test. In either case, print step 8 and stop.
+   - Match the requested name or ID across both lists. If the target is unclear or unmatched, ask the user to choose before proceeding.
+   - **Starter:** call **`execute_query`** with the selected `organization_id`, matched `cluster_id`, and `sql: "SELECT 1 AS ok"`. This checks the MCP session, not a separate app login.
+   - **Dedicated**, or if the Starter test fails or is unavailable: offer `SELECT 1 AS ok;` via terminal `mysql` (step 9). Never call `execute_query` on a dedicated cluster.
+8. Print a **capability matrix**, naming the selected organization and marking unavailable tools:
 
    | Capability | Hosted Helios |
    | --- | --- |
@@ -40,4 +44,4 @@ description: Connect to SingleStore via hosted MCP (/singlestore:setup). Verify 
    | Query tuning advice | `chat_with_query_tuning_agent` if Aura is enabled; not the SQL execution path |
    | Knowledge search | Yes |
 
-9. If hosted MCP or `execute_query` is unavailable or returns an error, give the user the [terminal `mysql` instructions](../TROUBLESHOOTING.md#run-sql-with-mysql-in-a-terminal) and tell them to reply `"Connect mysql"` if they want the connection string and `mysql` command. When the user sends `"Connect mysql"`, call **`get_connection_info`** for the target cluster (when MCP is available) and show the connection string and ready-to-run `mysql` command. The same guide covers MCP network and sign-in issues.
+9. **Terminal fallback:** give the user the [terminal `mysql` instructions](../TROUBLESHOOTING.md#run-sql-with-mysql-in-a-terminal). If the server URL is wrong, unverified, or MCP is unavailable, use the Cloud Portal instructions only. Otherwise, for a confirmed target, offer `"Connect mysql"`. On that reply, call **`get_connection_info`** for the same cluster and show a password-free connection string and `mysql -p` command.

@@ -61,8 +61,6 @@ This repo includes [`.claude-plugin/marketplace.json`](.claude-plugin/marketplac
 claude plugin validate .
 ```
 
-For the full release and publishing process (Claude Code marketplace, Anthropic's directory, and the Cursor Marketplace), see [docs/PUBLISHING.md](docs/PUBLISHING.md).
-
 ## License
 
 MIT
