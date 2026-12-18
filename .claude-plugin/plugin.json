@@ -1,6 +1,6 @@
 {
   "name": "singlestore",
-  "version": "1.0.1",
+  "version": "1.0.0",
   "description": "Official SingleStore plugin for Claude Code: hosted MCP, schema exploration, read-only Starter queries, and local Docker helpers.",
   "author": {
     "name": "SingleStore",

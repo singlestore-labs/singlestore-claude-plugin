@@ -6,6 +6,8 @@ IMAGE="${SINGLESTORE_FREE_IMAGE:-ghcr.io/singlestore-labs/singlestoredb-dev:late
 HOST_PORT="${SINGLESTORE_FREE_PORT:-3306}"
 # One credentials file per container, so a second container never overwrites the first one's password.
 CREDS_FILE="${SINGLESTORE_FREE_CREDS_FILE:-${HOME}/.${CONTAINER_NAME}.env}"
+# Earlier versions wrote every container's password here.
+LEGACY_CREDS_FILE="${HOME}/.singlestore-free-dev.env"
 
 usage() {
   cat <<EOF
@@ -91,14 +93,19 @@ start_container() {
     fi
     echo "Pulling image: $IMAGE"
     docker pull "$IMAGE"
-    if ! docker run -d \
+    # Create and start separately so cleanup only ever touches the container this run created.
+    local container_id
+    if ! container_id="$(docker create \
       --name "$CONTAINER_NAME" \
       -p "127.0.0.1:${HOST_PORT}:3306" \
       -e ROOT_PASSWORD="$root_password" \
-      "$IMAGE" >/dev/null; then
-      # docker run can leave a created-but-unstarted container behind (e.g. on a port conflict).
-      # Remove it so a later run creates a fresh container and saves its password.
-      docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+      "$IMAGE")"; then
+      echo "Error: failed to create ${CONTAINER_NAME}." >&2
+      exit 1
+    fi
+    if ! docker start "$container_id" >/dev/null; then
+      # Remove the container we just created (by ID) so a later run starts fresh and saves its password.
+      docker rm -f "$container_id" >/dev/null 2>&1 || true
       echo "Error: failed to start ${CONTAINER_NAME} (is port ${HOST_PORT} already in use?)." >&2
       echo "       Set SINGLESTORE_FREE_PORT to a free port and re-run." >&2
       exit 1
@@ -125,6 +132,8 @@ start_container() {
     password_hint="(stored in ${CREDS_FILE})"
   elif [[ -f "$CREDS_FILE" ]]; then
     password_hint="(unchanged; see ${CREDS_FILE})"
+  elif [[ -z "${SINGLESTORE_FREE_CREDS_FILE:-}" && -f "$LEGACY_CREDS_FILE" ]]; then
+    password_hint="(unchanged; containers created by earlier versions saved it in ${LEGACY_CREDS_FILE})"
   else
     password_hint="(unchanged; set when the container was created)"
   fi
