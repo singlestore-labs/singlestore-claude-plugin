@@ -573,9 +573,9 @@ Step 0) SET profile_for_debug = on;
 
 Step 1) Execute PROFILE query_text on the database.
 
-Step 2) Wait 2 minutes or so, and open a second session to the host that is home to the aggregator node that the profile query was run on, and then run the command below to collect the profile in the second connection. Be sure to populate the correct connection parameters (HOST/PORT/USER/PASSWORD):
+Step 2) Wait 2 minutes or so, and open a second session to the host that is home to the aggregator node that the profile query was run on, and then run the command below to collect the profile in the second connection. Replace HOST/PORT/USER with the correct connection parameters, and type the password when prompted:
 
-memsql -h HOST -P PORT -u USER -pPASSWORD -e "show profile JSON process $(memsql --skip-column-names -e "select ID from information_schema.processlist where STATE = 'executing' and INFO like 'PROFILE%'");" > partial_profile.json
+memsql -h HOST -P PORT -u USER -p -e "show profile JSON process $(memsql --skip-column-names -e "select ID from information_schema.processlist where STATE = 'executing' and INFO like 'PROFILE%'");" > partial_profile.json
 
 Step 3) Once you have the partial profile, kill the original profile query in the first connection with the KILL QUERY command, so it doesn't impact memory usage on the cluster. You can then use the partial profile to see what the query has done so far in its query execution and look for issues or bottlenecks.
 
