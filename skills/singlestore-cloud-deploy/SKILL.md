@@ -87,22 +87,14 @@ In the Cloud Portal:
 3. Give it a name (for example `deploy`) and an **expiration date**, then **Create**.
 4. Copy the key immediately - it is **shown only once**.
 
-Tell the user to store it outside chat. Each tool reads a different variable:
+Tell the user to store it in a secrets manager, outside chat. Terraform and the Python SDK read
+it from their own configuration (see the [provider docs](https://registry.terraform.io/providers/singlestore-labs/singlestoredb/latest/docs)
+and the [Python SDK docs](https://singlestoredb-python.labs.singlestore.com/getting-started.html)).
 
-| Tool | Environment variable |
-| --- | --- |
-| `curl` examples below | `S2_API_KEY` (skill-local name) |
-| Terraform provider | `SINGLESTOREDB_API_KEY` |
-| Python SDK | `SINGLESTOREDB_MANAGEMENT_TOKEN` |
-
-```bash
-export S2_API_KEY='<paste-locally>'   # or load from a secrets manager
-```
-
-**Paste the key locally, never into chat.** Run the export line above yourself in your own
-terminal (or load it from a secrets manager) and replace the placeholder there. Do not store the
-key in Claude Code settings or in any file in the repo. The agent should use `$S2_API_KEY` (or
-the matching variable) in commands but never ask you to type the key into the conversation.
+**The key never goes into chat.** The `curl` examples below use the placeholder `YOUR_API_KEY`.
+They are for the user to run in their own terminal, replacing the placeholder there. The agent
+must not ask for the key, read it from the user's environment or files, or run these requests
+itself. Do not store the key in Claude Code settings or in any file in the repo.
 
 Recommended hardening: **Configuration -> API Keys -> Security -> Only allow access from
 specified IP addresses** (default is "allow from anywhere"). Keys are per organization and can
@@ -112,7 +104,7 @@ Verify the key (read-only):
 
 ```bash
 curl -s https://api.singlestore.com/v2/projects \
-  -H "Authorization: Bearer $S2_API_KEY" -H 'accept: application/json'
+  -H 'Authorization: Bearer YOUR_API_KEY' -H 'accept: application/json'
 ```
 
 For hosted MCP, call **`list_organizations`** to verify the OAuth session, then use
@@ -164,7 +156,7 @@ explicitly (the API rejects a null `firewallRanges`; use `[]` to deny all inboun
 
 ```bash
 curl -s -X POST https://api.singlestore.com/v2/clusters \
-  -H "Authorization: Bearer $S2_API_KEY" \
+  -H 'Authorization: Bearer YOUR_API_KEY' \
   -H 'Content-Type: application/json' \
   -d '{
     "name": "my-app-prod",
@@ -187,7 +179,7 @@ Poll until ready (`state`: `PENDING` -> `ACTIVE`; also `SUSPENDED`, `FAILED`, `T
 
 ```bash
 curl -s "https://api.singlestore.com/v2/clusters/<cluster-id>" \
-  -H "Authorization: Bearer $S2_API_KEY" | jq '{state, endpoint}'
+  -H 'Authorization: Bearer YOUR_API_KEY' | jq '{state, endpoint}'
 ```
 
 `ACTIVE` with an endpoint does not guarantee connections work yet: the firewall is applied
@@ -199,7 +191,7 @@ before running; the schema evolves.
 
 ### Option C: Terraform (best for repeatable prod)
 
-Provider `singlestore-labs/singlestoredb` (set `SINGLESTOREDB_API_KEY` in the environment). Use
+Provider `singlestore-labs/singlestoredb` (configure the API key as described in the provider docs). Use
 the **`singlestoredb_cluster`** resource. `singlestoredb_workspace_group` and
 `singlestoredb_workspace` are deprecated (removal planned for provider v1.0.0, on or after
 2027-08-20), as is `region_id`.
@@ -238,10 +230,8 @@ and the [`singlestoredb_cluster` resource](https://registry.terraform.io/provide
 
 ### Option D: Python SDK / Fusion SQL
 
-```bash
-pip install --upgrade singlestoredb
-export SINGLESTOREDB_MANAGEMENT_TOKEN='<paste-locally>'
-```
+Install the SDK by following its [installation instructions](https://singlestoredb-python.labs.singlestore.com/install.html)
+and configure the Management API key as described in its docs (the user does this locally).
 
 ```python
 import singlestoredb as s2

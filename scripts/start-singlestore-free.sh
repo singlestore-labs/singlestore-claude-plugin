@@ -4,7 +4,10 @@ set -euo pipefail
 CONTAINER_NAME="${SINGLESTORE_FREE_CONTAINER:-singlestore-free-dev}"
 IMAGE="${SINGLESTORE_FREE_IMAGE:-ghcr.io/singlestore-labs/singlestoredb-dev:latest}"
 HOST_PORT="${SINGLESTORE_FREE_PORT:-3306}"
-CREDS_FILE="${SINGLESTORE_FREE_CREDS_FILE:-${HOME}/.singlestore-free-dev.env}"
+# One credentials file per container, so a second container never overwrites the first one's password.
+CREDS_FILE="${SINGLESTORE_FREE_CREDS_FILE:-${HOME}/.${CONTAINER_NAME}.env}"
+# Earlier versions wrote every container's password here.
+LEGACY_CREDS_FILE="${HOME}/.singlestore-free-dev.env"
 
 usage() {
   cat <<EOF
@@ -16,7 +19,9 @@ Usage: $(basename "$0") [--stop] [--rm]
     SINGLESTORE_FREE_CONTAINER  Docker container name (default: singlestore-free-dev)
     SINGLESTORE_FREE_IMAGE      Image reference (default: ghcr.io/singlestore-labs/singlestoredb-dev:latest)
     SINGLESTORE_FREE_PORT       Host port mapped to 3306 (default: 3306)
-    SINGLESTORE_FREE_CREDS_FILE Where to write connection hints (default: ~/.singlestore-free-dev.env)
+    SINGLESTORE_FREE_CREDS_FILE Where to write connection details for a newly created container
+                                (default: ~/.<container name>.env, e.g. ~/.singlestore-free-dev.env)
+    SINGLESTORE_ROOT_PASSWORD   Root password for a new container (default: randomly generated)
 
   --stop   Stop the container
   --rm     Remove the container (implies stop)
@@ -50,52 +55,88 @@ remove_container() {
   fi
 }
 
+generate_password() {
+  LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24 || true
+}
+
+write_creds_file() {
+  local port="$1" password="$2"
+  mkdir -p "$(dirname "$CREDS_FILE")"
+  (
+    umask 077
+    cat >"$CREDS_FILE" <<ENV
+# SingleStore Free local dev (do not commit)
+SINGLESTORE_CONTAINER=${CONTAINER_NAME}
+SINGLESTORE_HOST=127.0.0.1
+SINGLESTORE_PORT=${port}
+SINGLESTORE_USER=root
+SINGLESTORE_PASSWORD=${password}
+ENV
+  )
+  chmod 600 "$CREDS_FILE" 2>/dev/null || true
+}
+
 start_container() {
   require_docker
 
+  local created=0 root_password=""
   if docker ps --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
     echo "Container already running: $CONTAINER_NAME"
+  elif docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
+    docker start "$CONTAINER_NAME" >/dev/null
+    echo "Started existing container: $CONTAINER_NAME"
   else
-    if docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
-      docker start "$CONTAINER_NAME" >/dev/null
-      echo "Started existing container: $CONTAINER_NAME"
-    else
-      echo "Pulling image: $IMAGE"
-      docker pull "$IMAGE"
-      docker run -d \
-        --name "$CONTAINER_NAME" \
-        -p "127.0.0.1:${HOST_PORT}:3306" \
-        -e ROOT_PASSWORD="${SINGLESTORE_ROOT_PASSWORD:-singlestore}" \
-        "$IMAGE" >/dev/null
-      echo "Created container: $CONTAINER_NAME"
+    root_password="${SINGLESTORE_ROOT_PASSWORD:-$(generate_password)}"
+    if [[ -z "$root_password" ]]; then
+      echo "Error: could not generate a root password; set SINGLESTORE_ROOT_PASSWORD." >&2
+      exit 1
     fi
+    echo "Pulling image: $IMAGE"
+    docker pull "$IMAGE"
+    # Create and start separately so cleanup only ever touches the container this run created.
+    local container_id
+    if ! container_id="$(docker create \
+      --name "$CONTAINER_NAME" \
+      -p "127.0.0.1:${HOST_PORT}:3306" \
+      -e ROOT_PASSWORD="$root_password" \
+      "$IMAGE")"; then
+      echo "Error: failed to create ${CONTAINER_NAME}." >&2
+      exit 1
+    fi
+    if ! docker start "$container_id" >/dev/null; then
+      # Remove the container we just created (by ID) so a later run starts fresh and saves its password.
+      docker rm -f "$container_id" >/dev/null 2>&1 || true
+      echo "Error: failed to start ${CONTAINER_NAME} (is port ${HOST_PORT} already in use?)." >&2
+      echo "       Set SINGLESTORE_FREE_PORT to a free port and re-run." >&2
+      exit 1
+    fi
+    created=1
+    echo "Created container: $CONTAINER_NAME"
   fi
 
-  # A reused container keeps the port and password it was created with, so read them back.
-  local binding actual_port root_password
+  # A reused container keeps the port it was created with, so read the mapping back.
+  local binding actual_port
   binding="$(docker port "$CONTAINER_NAME" 3306/tcp 2>/dev/null | head -n 1 || true)"
   actual_port="${binding##*:}"
   actual_port="${actual_port:-$HOST_PORT}"
-  root_password="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$CONTAINER_NAME" |
-    sed -n 's/^ROOT_PASSWORD=//p' | head -n 1 || true)"
 
   if [[ "$binding" == 0.0.0.0:* || "$binding" == "[::]:"* ]]; then
     echo "Warning: ${CONTAINER_NAME} is reachable from other machines (${binding})." >&2
     echo "         Recreate it with --rm and re-run to bind to 127.0.0.1 only." >&2
   fi
 
-  mkdir -p "$(dirname "$CREDS_FILE")"
-  (
-    umask 077
-    cat >"$CREDS_FILE" <<ENV
-# SingleStore Free local dev (do not commit)
-SINGLESTORE_HOST=127.0.0.1
-SINGLESTORE_PORT=${actual_port}
-SINGLESTORE_USER=root
-SINGLESTORE_PASSWORD=${root_password}
-ENV
-  )
-  chmod 600 "$CREDS_FILE" 2>/dev/null || true
+  local password_hint
+  if [[ "$created" == 1 ]]; then
+    # The password is only known at creation time; it is never read back from Docker.
+    write_creds_file "$actual_port" "$root_password"
+    password_hint="(stored in ${CREDS_FILE})"
+  elif [[ -f "$CREDS_FILE" ]]; then
+    password_hint="(unchanged; see ${CREDS_FILE})"
+  elif [[ -z "${SINGLESTORE_FREE_CREDS_FILE:-}" && -f "$LEGACY_CREDS_FILE" ]]; then
+    password_hint="(unchanged; containers created by earlier versions saved it in ${LEGACY_CREDS_FILE})"
+  else
+    password_hint="(unchanged; set when the container was created)"
+  fi
 
   cat <<OUT
 
@@ -104,9 +145,7 @@ SingleStore Free is running locally.
   Host:     127.0.0.1
   Port:     ${actual_port}
   User:     root
-  Password: (stored in ${CREDS_FILE})
-
-Connection hints saved to: ${CREDS_FILE}
+  Password: ${password_hint}
 
 Next: query this container with a terminal client (mysql or docker exec).
 The plugin's hosted Helios MCP works with cloud clusters only.

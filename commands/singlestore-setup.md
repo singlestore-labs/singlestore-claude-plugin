@@ -27,7 +27,6 @@ description: Connect to SingleStore via hosted MCP. Verify OAuth sign-in, select
    | Helios control plane (need `organization_id`) | `list_projects`, `list_clusters`, `get_cluster`, `suspend_cluster`, `resume_cluster`, `get_audit_logs`, `get_usage` |
    | Docs / knowledge (need `organization_id`) | `list_knowledge_sources`, `search_knowledge_base`, `read_knowledge_document` |
    | Agents (need `organization_id` and org apps) | `chat_with_query_tuning_agent`, `chat_with_observability_agent`, `chat_with_flow_agent` |
-   | Profiling upload | `get_profile_upload_url` |
 
 7. **SQL smoke test.** Call **`get_onboarding_status`** with the selected `organization_id`. Check both `starter_clusters` and `dedicated_clusters`; `list_clusters` alone can miss Starter clusters.
    - If discovery fails or is incomplete, report that the target could not be verified and skip the test. If both lists are empty, say there is no cluster to test. In either case, print step 8 and stop.
