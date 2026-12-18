@@ -4,7 +4,8 @@ set -euo pipefail
 CONTAINER_NAME="${SINGLESTORE_FREE_CONTAINER:-singlestore-free-dev}"
 IMAGE="${SINGLESTORE_FREE_IMAGE:-ghcr.io/singlestore-labs/singlestoredb-dev:latest}"
 HOST_PORT="${SINGLESTORE_FREE_PORT:-3306}"
-CREDS_FILE="${SINGLESTORE_FREE_CREDS_FILE:-${HOME}/.singlestore-free-dev.env}"
+# One credentials file per container, so a second container never overwrites the first one's password.
+CREDS_FILE="${SINGLESTORE_FREE_CREDS_FILE:-${HOME}/.${CONTAINER_NAME}.env}"
 
 usage() {
   cat <<EOF
@@ -17,7 +18,7 @@ Usage: $(basename "$0") [--stop] [--rm]
     SINGLESTORE_FREE_IMAGE      Image reference (default: ghcr.io/singlestore-labs/singlestoredb-dev:latest)
     SINGLESTORE_FREE_PORT       Host port mapped to 3306 (default: 3306)
     SINGLESTORE_FREE_CREDS_FILE Where to write connection details for a newly created container
-                                (default: ~/.singlestore-free-dev.env)
+                                (default: ~/.<container name>.env, e.g. ~/.singlestore-free-dev.env)
     SINGLESTORE_ROOT_PASSWORD   Root password for a new container (default: randomly generated)
 
   --stop   Stop the container
@@ -63,6 +64,7 @@ write_creds_file() {
     umask 077
     cat >"$CREDS_FILE" <<ENV
 # SingleStore Free local dev (do not commit)
+SINGLESTORE_CONTAINER=${CONTAINER_NAME}
 SINGLESTORE_HOST=127.0.0.1
 SINGLESTORE_PORT=${port}
 SINGLESTORE_USER=root
@@ -89,11 +91,18 @@ start_container() {
     fi
     echo "Pulling image: $IMAGE"
     docker pull "$IMAGE"
-    docker run -d \
+    if ! docker run -d \
       --name "$CONTAINER_NAME" \
       -p "127.0.0.1:${HOST_PORT}:3306" \
       -e ROOT_PASSWORD="$root_password" \
-      "$IMAGE" >/dev/null
+      "$IMAGE" >/dev/null; then
+      # docker run can leave a created-but-unstarted container behind (e.g. on a port conflict).
+      # Remove it so a later run creates a fresh container and saves its password.
+      docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+      echo "Error: failed to start ${CONTAINER_NAME} (is port ${HOST_PORT} already in use?)." >&2
+      echo "       Set SINGLESTORE_FREE_PORT to a free port and re-run." >&2
+      exit 1
+    fi
     created=1
     echo "Created container: $CONTAINER_NAME"
   fi

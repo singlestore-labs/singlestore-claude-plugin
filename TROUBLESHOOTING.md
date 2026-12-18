@@ -48,6 +48,6 @@ For local Docker, use the container's host, mapped port, and credentials instead
 
 - Docker must be installed and running.
 - Script: `bash scripts/start-singlestore-free.sh` (`--stop`, `--rm` supported).
-- When the script creates a container, it generates a random root password (unless `SINGLESTORE_ROOT_PASSWORD` is set) and writes it to `~/.singlestore-free-dev.env` (mode 600, not committed). It never reads the password back from Docker.
+- When the script creates a container, it generates a random root password (unless `SINGLESTORE_ROOT_PASSWORD` is set) and writes it to `~/.<container name>.env` (default `~/.singlestore-free-dev.env`, mode 600, not committed). It never reads the password back from Docker.
 - The hosted MCP server (`https://mcp.singlestore.com/mcp`) is built around Helios clusters. It cannot reach this local container, so it cannot run SQL against it.
 - Chat-driven SQL against the local container needs the MCP server's database-credential mode, which is not available yet. Until then, query the container from a terminal client (`mysql` or `docker exec`).
