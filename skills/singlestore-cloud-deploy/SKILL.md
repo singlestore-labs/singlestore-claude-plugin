@@ -43,7 +43,7 @@ the workspace names.
   to [run with `mysql` in their terminal](../../TROUBLESHOOTING.md#run-sql-with-mysql-in-a-terminal).
   Use `chat_with_query_tuning_agent` only for tuning advice, not SQL execution.
 - **Never** ask the user to paste API keys or passwords into chat. Store the Management API key in
-  a shell env var or secrets manager (see Step 2).
+  a secrets manager (see Step 2).
 - Do not use `0.0.0.0/0` firewall ranges for production; use the app's egress IPs or Private
   Link / Private Service Connect.
 - Generated DDL must state **shard key, sort key (if any), and table type** (see `singlestore-knowledge`).
@@ -179,15 +179,15 @@ Poll until ready (`state`: `PENDING` -> `ACTIVE`; also `SUSPENDED`, `FAILED`, `T
 
 ```bash
 curl -s "https://api.singlestore.com/v2/clusters/<cluster-id>" \
-  -H 'Authorization: Bearer YOUR_API_KEY' | jq '{state, endpoint}'
+  -H 'Authorization: Bearer YOUR_API_KEY'
 ```
 
 `ACTIVE` with an endpoint does not guarantee connections work yet: the firewall is applied
 asynchronously. If the first connection is refused, wait a minute and retry.
 
-Verify field names against the live
-[Management API reference](https://docs.singlestore.com/cloud/reference/management-api/reference.md)
-before running; the schema evolves.
+The schema evolves, so tell the user to check field names in the
+[Management API reference](https://docs.singlestore.com/cloud/reference/management-api/)
+before running these requests.
 
 ### Option C: Terraform (best for repeatable prod)
 
@@ -274,9 +274,9 @@ Do this once, **connected as `admin`**.
 **Endpoint:** **Clusters -> Connect -> CLI Client -> SingleStore Endpoints** (looks like
 `svc-<id>-dml.<region>.svc.singlestore.com`), or MCP `get_cluster` / `get_connection_info`.
 
-**TLS certificate:** download `singlestore_bundle.pem` from the Cloud Portal's TLS/SSL certificate
-option under **Clusters -> Connect -> CLI Client** (works for all your clusters; re-download if
-verification fails).
+**TLS certificate:** the user saves `singlestore_bundle.pem` from the Cloud Portal's TLS/SSL
+certificate option under **Clusters -> Connect -> CLI Client** (works for all your clusters; get a
+fresh copy if verification fails).
 
 ```bash
 singlestore -h <endpoint> -P 3306 -u admin -p \
@@ -354,21 +354,25 @@ interpret the results.
 
 ## Step 7: Update application config
 
-Provide (never hard-code the password):
+Provide (never hard-code or commit the password):
 
 - **Host**: cluster endpoint
 - **Port**: `3306` (MySQL protocol); Data API over HTTPS also available
 - **User**: the app user from Step 4 (not `admin`)
-- **Password**: from env var / secrets manager
+- **Password**: loaded by the app at run time from its secrets manager or deployment config
 - **TLS**: enabled, verify with `singlestore_bundle.pem`
+
+The examples use placeholders such as `YOUR_DB_HOST` and `YOUR_DB_PASSWORD`. The user swaps in
+their app's own config loading. The agent must not read these values from the user's environment
+or files.
 
 Python (`singlestoredb`):
 
 ```python
-import os, singlestoredb as s2
+import singlestoredb as s2
 conn = s2.connect(
-    host=os.environ["S2_HOST"], port=3306,
-    user=os.environ["S2_USER"], password=os.environ["S2_PASSWORD"],
+    host="YOUR_DB_HOST", port=3306,
+    user="YOUR_DB_USER", password="YOUR_DB_PASSWORD",  # load from your secrets manager
     database="myapp", ssl_ca="singlestore_bundle.pem",
 )
 ```
@@ -379,8 +383,8 @@ Node.js (`singlestore-nodejs`):
 import singlestore from "singlestore-nodejs/promise";
 import fs from "node:fs";
 const pool = singlestore.createPool({
-  host: process.env.S2_HOST, port: 3306,
-  user: process.env.S2_USER, password: process.env.S2_PASSWORD,
+  host: "YOUR_DB_HOST", port: 3306,
+  user: "YOUR_DB_USER", password: "YOUR_DB_PASSWORD", // load from your secrets manager
   database: "myapp", ssl: { ca: fs.readFileSync("singlestore_bundle.pem") },
 });
 ```
@@ -396,8 +400,9 @@ if !rootCAs.AppendCertsFromPEM(pem) { log.Fatal("invalid CA bundle") }
 if err := singlestore.RegisterTLSConfig("singlestore", &tls.Config{RootCAs: rootCAs}); err != nil {
     log.Fatal(err)
 }
+// Load these from your secrets manager.
 dsn := fmt.Sprintf("%s:%s@tcp(%s:3306)/myapp?tls=singlestore",
-    os.Getenv("S2_USER"), os.Getenv("S2_PASSWORD"), os.Getenv("S2_HOST"))
+    "YOUR_DB_USER", "YOUR_DB_PASSWORD", "YOUR_DB_HOST")
 db, err := sql.Open("singlestore", dsn)
 ```
 

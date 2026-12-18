@@ -1,6 +1,6 @@
 # SingleStore plugin for Claude Code
 
-Claude Code plugin for [SingleStore](https://www.singlestore.com/): connect to hosted MCP, explore schemas, run SQL queries, and start SingleStore Free locally with Docker.
+Claude Code plugin for [SingleStore](https://www.singlestore.com/): connect to hosted MCP, explore schemas, run SQL queries, and get guidance for running SingleStore Free locally with Docker.
 
 > **Attention:** The code in this repository is intended for experimental use only and is not fully tested, documented, or supported by SingleStore. Visit the [SingleStore Forums](https://www.singlestore.com/forum/) to ask questions about this repository.
 
@@ -20,7 +20,7 @@ In Claude Code, open `/mcp`, select the plugin’s SingleStore server, and follo
 | `singlestore-setup` | Verify OAuth sign-in, MCP health, and capability matrix (`/singlestore:singlestore-setup`) |
 | `singlestore-explore` | Summarize schema, shard keys, indexes (`/singlestore:singlestore-explore`) |
 | `singlestore-query` | Natural language → read-only SQL (`/singlestore:singlestore-query`) |
-| `singlestore-local` | Start SingleStore Free in Docker (`/singlestore:singlestore-local`) |
+| `singlestore-local` | Guidance for running SingleStore Free in Docker (`/singlestore:singlestore-local`) |
 
 ## Skills
 
@@ -28,7 +28,7 @@ In Claude Code, open `/mcp`, select the plugin’s SingleStore server, and follo
 | --- | --- |
 | `singlestore-knowledge` | SingleStore fundamentals + tuning ([`reference.md`](skills/singlestore-knowledge/reference.md)). Use for architecture, keys, table types, compatibility, and performance. |
 | `singlestore-cloud-deploy` | Deploy to SingleStore Helios: cluster creation (MCP `create_cluster`/API/Terraform/SDK), API key, app user + TLS, MySQL/local migration, app config ([`SKILL.md`](skills/singlestore-cloud-deploy/SKILL.md)). |
-| `singlestore-integrations` | Drivers, ORMs, frameworks, and tools that work with SingleStore, with links to their official docs ([`SKILL.md`](skills/singlestore-integrations/SKILL.md)). |
+| `singlestore-integrations` | Drivers, ORMs, frameworks, and tools that work with SingleStore, with a catalog of links to their official docs ([`SKILL.md`](skills/singlestore-integrations/SKILL.md)). |
 
 Entry point: [`skills/singlestore-knowledge/SKILL.md`](skills/singlestore-knowledge/SKILL.md). Claude Code discovers skills under the plugin `skills/` directory.
 
@@ -46,10 +46,9 @@ Load your checkout for one session:
 claude --plugin-dir /absolute/path/to/singlestore-claude-plugin
 ```
 
-After editing plugin files, run `/reload-plugins`. Validate from the repository root with Node.js 18+ and the Claude Code CLI:
+After editing plugin files, run `/reload-plugins`. Validate from the repository root with the Claude Code CLI:
 
 ```bash
-node scripts/validate-plugin.mjs
 claude plugin validate . --strict
 ```
 
