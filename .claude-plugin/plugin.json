@@ -1,8 +1,7 @@
 {
   "name": "singlestore",
-  "displayName": "SingleStore",
   "version": "1.0.0",
-  "description": "Official SingleStore plugin for Claude Code: hosted MCP, schema exploration, guardrailed SQL, and local Docker helpers.",
+  "description": "Official SingleStore plugin for Claude Code: hosted MCP, schema exploration, read-only Starter queries, and local Docker helpers.",
   "author": {
     "name": "SingleStore",
     "email": "connectors@singlestore.com"
@@ -18,23 +17,7 @@
     "query-tuning",
     "skills"
   ],
+  "homepage": "https://singlestore.com",
   "repository": "https://github.com/singlestore-labs/singlestore-claude-plugin",
-  "homepage": "https://docs.singlestore.com/cloud/ai/singlestore-mcp-server/",
-  "privacyPolicyUrl": "https://www.singlestore.com/legal/privacy-policy/",
-  "userConfig": {
-    "singlestore_mcp_api_key": {
-      "type": "string",
-      "title": "SingleStore Management API key",
-      "description": "API key for https://mcp.singlestore.com/mcp (sent as Bearer token).",
-      "sensitive": true,
-      "required": true
-    },
-    "singlestore_allow_writes": {
-      "type": "string",
-      "title": "Allow write SQL",
-      "description": "Set to true to allow DML/DDL via MCP after guardrail checks. Default is read-only.",
-      "options": ["true", "false"],
-      "default": "false"
-    }
-  }
+  "privacyPolicyUrl": "https://www.singlestore.com/legal/privacy-policy/"
 }

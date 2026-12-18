@@ -1,40 +1,47 @@
 ---
 name: singlestore-setup
-description: Connect to SingleStore via hosted MCP (/singlestore:setup). Verify API key, ping MCP, and report available capabilities.
+description: Connect to SingleStore via hosted MCP. Verify OAuth sign-in, select an organization, and report capabilities.
 ---
 
-# /singlestore:setup — Connect and verify
+# /singlestore:singlestore-setup — Connect and verify
 
-1. Confirm **singlestore_mcp_api_key** is set (`/plugin configure singlestore`, or user MCP settings for local dev).
-2. Confirm MCP server **`singlestore`** is enabled (`https://mcp.singlestore.com/mcp` in plugin [`.mcp.json`](../.mcp.json)).
-3. Call **`ping`**. On auth failure, explain creating/rotating a Management API key in the SingleStore portal; do not ask the user to paste the key in chat if it can live in plugin configuration.
-4. Prove management access with tools that exist on the connected server (hosted Helios typically includes):
-   - **`list_projects`**
-   - **`list_clusters`**
-   - **`get_cluster`** (optional smoke test with one `cluster_id`)
-5. **Detect MCP profile** by inspecting available tools:
-   - **Hosted Helios** (`mcp.singlestore.com`): management, knowledge, and agent tools (see step 6). Usually **no** direct **`run_sql`**.
-   - **Local stdio** (`uvx singlestore-mcp-server start`): includes **`run_sql`**, cluster/org helpers, notebooks, etc. per [MCP server docs](https://docs.singlestore.com/cloud/ai/singlestore-mcp-server/).
+1. In Claude Code's `/mcp`, confirm the plugin's **`singlestore`** server is enabled and points to `https://mcp.singlestore.com/mcp` as configured in [`.mcp.json`](../.mcp.json). If the URL differs or cannot be verified, show the expected URL and stop. Do not sign in or call any MCP tools. Offer only the manual terminal instructions in step 9.
+2. The hosted server uses OAuth, not an API key. If prompted, have the user select the server in `/mcp` and complete sign-in in the browser.
+3. **Verify the connection and list organizations.** Call **`list_organizations`** (no arguments). A successful response verifies the signed-in MCP session. On a 401 or repeated sign-in prompts, ask the user to re-authenticate in `/mcp` before continuing. If the tool is unavailable or the server is unreachable, use step 9.
+4. **Select an organization from that response.** Show each organization's **name** and **`organization_id`**.
+   - **None:** stop and say the connection succeeded but no organizations are visible to the signed-in account.
+   - **One:** use it, and say which organization you are using.
+   - **More than one:** stop and ask the user to pick one by name. Do not call **`list_projects`**, **`list_clusters`**, or any other organization-scoped tool until they choose. If they already named an organization in this chat, use that one.
+5. **Prove management access** for the chosen **`organization_id`** (hosted tools require it):
+   - **`list_projects`** with that `organization_id`.
+   - **`list_clusters`** with that `organization_id`. Summarize name, state, region, and size. Do not dump every field.
+   - **`get_cluster`** is optional: one `cluster_id` from the list, plus the same `organization_id`.
 6. **Hosted tool inventory** (use what is present; do not assume every org has every agent app):
+
+   Check the `singlestore` server's tool status in Claude Code's `/mcp`. Only call available tools. Pass the chosen **`organization_id`** to every tool that requires it.
 
    | Area | Tools |
    | --- | --- |
-   | Health | `ping` |
-   | Helios control plane | `list_projects`, `list_clusters`, `get_cluster`, `suspend_cluster`, `resume_cluster`, `get_audit_logs`, `get_usage` |
-   | Docs / knowledge | `list_knowledge_sources`, `search_knowledge_base`, `read_knowledge_document` |
-   | Agents (require org apps) | `chat_with_query_tuning_agent`, `chat_with_observability_agent`, `chat_with_flow_agent` |
+   | Connection and organization selection | `list_organizations` |
+   | Starter discovery and SQL | `get_onboarding_status`, `get_connection_info`, `execute_query` |
+   | Helios control plane (need `organization_id`) | `list_projects`, `list_clusters`, `get_cluster`, `suspend_cluster`, `resume_cluster`, `get_audit_logs`, `get_usage` |
+   | Docs / knowledge (need `organization_id`) | `list_knowledge_sources`, `search_knowledge_base`, `read_knowledge_document` |
+   | Agents (need `organization_id` and org apps) | `chat_with_query_tuning_agent`, `chat_with_observability_agent`, `chat_with_flow_agent` |
    | Profiling upload | `get_profile_upload_url` |
 
-7. **SQL smoke test** (pick the first path that works):
-   - **Stdio MCP:** **`run_sql`** with `SELECT 1` or `SHOW DATABASES`.
-   - **Hosted MCP:** ask **`chat_with_query_tuning_agent`** for a read-only schema or `SHOW DATABASES` on a named cluster/database. If the agent returns an error about missing Aura / Query Tuning app, say so and recommend stdio fallback or enabling the app in the portal.
-8. Print a **capability matrix** for the **detected profile**:
+7. **SQL smoke test.** Call **`get_onboarding_status`** with the selected `organization_id`. Check both `starter_clusters` and `dedicated_clusters`; `list_clusters` alone can miss Starter clusters.
+   - If discovery fails or is incomplete, report that the target could not be verified and skip the test. If both lists are empty, say there is no cluster to test. In either case, print step 8 and stop.
+   - Match the requested name or ID across both lists. If the target is unclear or unmatched, ask the user to choose before proceeding.
+   - **Starter:** call **`execute_query`** with the selected `organization_id`, matched `cluster_id`, and `sql: "SELECT 1 AS ok"`. This checks the MCP session, not a separate app login.
+   - **Dedicated**, or if the Starter test fails or is unavailable: offer `SELECT 1 AS ok;` via terminal `mysql` (step 9). Never call `execute_query` on a dedicated cluster.
+8. Print a **capability matrix**, naming the selected organization and marking unavailable tools:
 
-   | Capability | Hosted Helios (typical) | Local stdio MCP |
-   | --- | --- | --- |
-   | Cluster list / suspend / resume | Yes | Varies |
-   | Direct `run_sql` | Usually no | Yes |
-   | Schema via query tuning agent | If Aura app enabled | Via `run_sql` |
-   | Knowledge search | Yes | Varies |
+   | Capability | Hosted Helios |
+   | --- | --- |
+   | Organization picker | Required (`list_organizations`) |
+   | Cluster list / suspend / resume | Yes, after an organization is chosen |
+   | SQL execution | `execute_query`: one read-only `SELECT` on Starter; up to 100 rows |
+   | Query tuning advice | `chat_with_query_tuning_agent` if Aura is enabled; not the SQL execution path |
+   | Knowledge search | Yes |
 
-9. If hosted MCP fails (network, 401, timeout), document **fallback**: `uvx singlestore-mcp-server start` (OAuth or API key), per [SingleStore MCP docs](https://docs.singlestore.com/cloud/ai/singlestore-mcp-server/).
+9. **Terminal fallback:** give the user the [terminal `mysql` instructions](../TROUBLESHOOTING.md#run-sql-with-mysql-in-a-terminal). If the server URL is wrong, unverified, or MCP is unavailable, use the Cloud Portal instructions only. Otherwise, for a confirmed target, offer `"Connect mysql"`. On that reply, call **`get_connection_info`** for the same cluster and show a password-free connection string and `mysql -p` command.

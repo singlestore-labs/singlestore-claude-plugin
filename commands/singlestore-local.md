@@ -1,21 +1,18 @@
 ---
 name: singlestore-local
-description: Start SingleStore Free in Docker for local development (/singlestore:local).
+description: Start SingleStore Free in Docker for local development.
 ---
 
-# /singlestore:local — SingleStore Free (Docker)
+# /singlestore:singlestore-local — SingleStore Free (Docker)
 
-1. Verify **Docker** is installed and the daemon is running.
-2. Run the plugin script from the repo (or installed plugin root):
-
-   ```bash
-   bash scripts/start-singlestore-free.sh
-   ```
-
-3. Read the script output for **host**, **port**, and credentials (never commit credentials to git).
-4. **Helios hosted MCP** (`https://mcp.singlestore.com/mcp` + API key) remains the primary path for **cloud** clusters (management + agents; see **singlestore-setup**).
-5. **SQL against the local container:**
-   - Use MCP **stdio fallback**: `uvx singlestore-mcp-server start` with DB credentials from the script output (or MCP **R3** credential mode when documented).
-   - Then run **singlestore-explore** / **singlestore-query** using **`run_sql`** on the stdio server.
-6. After the container is healthy, run **singlestore-setup** to confirm which MCP profile is active before exploring schema.
-7. For local DB concepts or performance questions, use **`singlestore-knowledge`** after schema context from explore/query.
+1. Verify **Docker** is installed and the daemon is running on **this machine** (the script never runs in the cloud; each laptop needs its own Docker).
+2. **If they already have local SingleStore Free**, do not assume a fresh install. Optionally check `docker ps --filter name=singlestore-free-dev` (or `SINGLESTORE_FREE_CONTAINER`). **`start-singlestore-free.sh` is safe to re-run:**
+   - Container **already running** → script prints *Container already running*, refreshes **`~/.singlestore-free-dev.env`**, no new pull/run.
+   - Container **stopped** → `docker start` on the existing container.
+   - **No container** → pull image and create one (default name `singlestore-free-dev`, port `3306`).
+   - If they only want connection info for a running container, use `docker port` to check its mapped port without starting it or displaying credentials.
+   - **Port already in use** (e.g. another MySQL on 3306): suggest `SINGLESTORE_FREE_PORT=3307` (and matching env) or `--stop` / `--rm` on *this* plugin container if they want a clean replace—not another product’s DB.
+3. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/start-singlestore-free.sh"` from Claude Code. For manual testing from the plugin root, use `bash scripts/start-singlestore-free.sh`. Use the same script with `--stop` or `--rm` for teardown.
+4. Offer an **interactive terminal client** using the actual host, mapped port, and user from the script output. For example, `mysql -h 127.0.0.1 -P <port> -u root -p` or `docker exec -it singlestore-free-dev singlestore -u root -p` (use the configured container name). Have the user enter the password at the prompt; it is stored locally in `~/.singlestore-free-dev.env` by default. Never display it in chat.
+5. **Local schema and SQL:** hosted MCP, `singlestore-explore`, and `singlestore-query` only target Helios. Never use their results for this container. For schema or performance questions, ask for `SHOW TABLES`, `SHOW CREATE TABLE`, or `EXPLAIN` output from the selected local database, then use **`singlestore-knowledge`**.
+6. Only run SQL against the container with a terminal client if the user explicitly requests it.

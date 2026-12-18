@@ -195,15 +195,11 @@ async function main() {
     addError(`Expected plugin name "${pluginName}", got "${pluginManifest.name}".`);
   }
 
-  for (const field of ["logo", "skills", "agents", "commands", "hooks", "mcpServers"]) {
+  for (const field of ["logo", "skills", "agents", "commands", "mcpServers"]) {
     const values = extractPathValues(pluginManifest[field]);
     for (const value of values) {
       await validateReferencedPath(field, value);
     }
-  }
-
-  if (pluginManifest.logo) {
-    await validateReferencedPath("logo", pluginManifest.logo);
   }
 
   await validateComponentFrontmatter();
@@ -216,16 +212,6 @@ async function main() {
     if (mcp?.mcpServers && !mcp.mcpServers.singlestore) {
       addWarning('.mcp.json has no "singlestore" server entry.');
     }
-  }
-
-  const hooksPath = path.join(pluginDir, "hooks", "hooks.json");
-  if (!(await pathExists(hooksPath))) {
-    addWarning("hooks/hooks.json not found.");
-  }
-
-  const hookBundle = path.join(pluginDir, "companion", "dist", "mcp-hook.js");
-  if (!(await pathExists(hookBundle))) {
-    addWarning("companion/dist/mcp-hook.js not built — run npm run build.");
   }
 
   summarizeAndExit();

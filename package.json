@@ -6,14 +6,7 @@
   },
   "type": "module",
   "scripts": {
-    "build": "esbuild companion/mcp-hook.ts --bundle --platform=node --format=esm --outfile=companion/dist/mcp-hook.js",
-    "test": "vitest run",
     "validate": "node scripts/validate-plugin.mjs",
     "validate:claude": "claude plugin validate . --strict"
-  },
-  "devDependencies": {
-    "esbuild": "^0.28.2",
-    "typescript": "^5.8.2",
-    "vitest": "^5.1.0"
   }
 }
