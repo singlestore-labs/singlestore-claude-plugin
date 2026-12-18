@@ -3,7 +3,7 @@
 ## Local dev: plugin commands or skills not showing
 
 - Start Claude Code with `claude --plugin-dir /absolute/path/to/singlestore-claude-plugin`, or enable the installed plugin under `/plugin`. After edits, run `/reload-plugins`.
-- Run `npm run validate` from the plugin root after cloning or changing commands or skills.
+- Run `node scripts/validate-plugin.mjs` from the plugin root after cloning or changing commands or skills.
 - Skills live under `skills/` (e.g. `singlestore-knowledge`); they are picked up with the plugin root—no extra manifest entry.
 
 ## Hosted MCP asks you to sign in, or returns 401 / “unauthorized”

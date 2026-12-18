@@ -49,8 +49,8 @@ claude --plugin-dir /absolute/path/to/singlestore-claude-plugin
 After editing plugin files, run `/reload-plugins`. Validate from the repository root with Node.js 18+ and the Claude Code CLI:
 
 ```bash
-npm run validate
-npm run validate:claude
+node scripts/validate-plugin.mjs
+claude plugin validate . --strict
 ```
 
 ## Publish
